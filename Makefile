@@ -1,4 +1,4 @@
-.PHONY: up down build audit lint help
+.PHONY: up down build audit lint test validate help
 
 COMPOSE      := docker compose
 COMPOSE_PROD := docker compose -f compose.yml -f compose.prod.yml
@@ -23,12 +23,22 @@ build: ## Build images without starting
 audit: ## Run secret-leak and env-parity checks
 	@bash scripts/audit.sh
 
-lint: ## Validate compose syntax for all overlays
+lint: ## Validate compose syntax for all overlays; lint Dockerfile
 	@echo "==> Linting base + override..."
 	$(COMPOSE) config --quiet
 	@echo "  OK  compose.yml + compose.override.yml"
 	@echo "==> Linting base + prod..."
 	$(COMPOSE_PROD) config --quiet
 	@echo "  OK  compose.yml + compose.prod.yml"
+	@if command -v hadolint > /dev/null 2>&1; then \
+	  echo "==> Linting Dockerfile..."; \
+	  hadolint app/Dockerfile; \
+	  echo "  OK  app/Dockerfile"; \
+	else \
+	  echo "  SKIP  hadolint not installed"; \
+	fi
 
-validate: audit lint ## Run all validation checks
+test: ## Run app unit tests
+	cd app && node --test src/server.test.js
+
+validate: audit lint test ## Run all validation checks
