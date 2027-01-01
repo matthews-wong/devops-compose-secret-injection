@@ -1,0 +1,6 @@
+---
+# hadolint configuration for app/Dockerfile
+failure-threshold: warning
+trustedRegistries:
+  - docker.io
+ignore: []
