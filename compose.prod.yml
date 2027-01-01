@@ -1,0 +1,60 @@
+---
+# Production overlay — use with Docker Swarm or a hardened single-host deploy.
+#
+# Prerequisites (run once per host):
+#   printf 'REAL_PASSWORD' | docker secret create db_password -
+#   printf 'REAL_API_KEY'  | docker secret create api_key -
+#
+# Deploy:
+#   docker stack deploy -c compose.yml -c compose.prod.yml myapp
+
+services:
+  app:
+    environment:
+      APP_LOG_LEVEL: warn
+    deploy:
+      replicas: 2
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: 512M
+        reservations:
+          cpus: "0.25"
+          memory: 128M
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+      update_config:
+        parallelism: 1
+        delay: 10s
+        failure_action: rollback
+      rollback_config:
+        parallelism: 1
+        delay: 5s
+    secrets:
+      - db_password
+      - api_key
+
+  db:
+    deploy:
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: 512M
+        reservations:
+          cpus: "0.25"
+          memory: 128M
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+        max_attempts: 3
+
+# In production, secrets are managed externally by Docker Swarm.
+# The file-based secret definitions in compose.yml are overridden here
+# with external:true so Swarm uses the pre-created secrets.
+secrets:
+  db_password:
+    external: true
+  api_key:
+    external: true

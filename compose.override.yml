@@ -1,0 +1,18 @@
+---
+# Dev override — applied automatically by `docker compose up`.
+# Reads secrets from local plaintext files (safe throwaway values).
+# Never use this overlay on a shared or production host.
+
+services:
+  app:
+    environment:
+      APP_LOG_LEVEL: debug
+    # Relaxed health probe cadence for faster iteration locally
+    healthcheck:
+      interval: 5s
+      start_period: 5s
+
+  db:
+    # Expose postgres port for local tooling (e.g. psql, TablePlus)
+    ports:
+      - "5432:5432"
