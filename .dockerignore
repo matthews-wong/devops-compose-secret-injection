@@ -1,0 +1,14 @@
+# Never include secrets or local config in the build context
+.env
+secrets/
+
+# Dev / editor noise
+node_modules
+.git
+.gitignore
+*.md
+*.log
+
+# Test and CI artefacts
+coverage/
+.nyc_output/
