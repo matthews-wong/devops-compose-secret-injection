@@ -1,0 +1,95 @@
+---
+# Base compose file — shared service definitions.
+# Do not run this file alone; use an overlay:
+#   dev:  docker compose up                        (uses compose.override.yml automatically)
+#   prod: docker compose -f compose.yml -f compose.prod.yml up
+
+name: myapp
+
+services:
+  app:
+    build:
+      context: app
+      dockerfile: Dockerfile
+    image: myapp/app:latest
+    env_file:
+      # .env is gitignored; .env.example documents the required variables.
+      - path: .env
+        required: false   # allows compose config to run without a real .env
+    environment:
+      DB_HOST: ${DB_HOST:-db}
+      DB_PORT: ${DB_PORT:-5432}
+      DB_NAME: ${DB_NAME:-myapp}
+      DB_USER: ${DB_USER:-myapp_user}
+      APP_PORT: ${APP_PORT:-8080}
+      APP_LOG_LEVEL: ${APP_LOG_LEVEL:-info}
+      APP_REQUEST_TIMEOUT_MS: ${APP_REQUEST_TIMEOUT_MS:-5000}
+      API_BASE_URL: ${API_BASE_URL:-https://api.example.com}
+      # DB_PASSWORD and API_KEY are intentionally absent here.
+      # In dev they come from .env (via env_file above).
+      # In prod they are mounted as named secrets (see compose.prod.yml).
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
+        reservations:
+          cpus: "0.10"
+          memory: 64M
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    user: "1000:1000"
+
+  db:
+    image: postgres:16.3-alpine3.20@sha256:36ed71227ae36305d26382657c0b96cbaf298427b3f1eaeb10d77a6dea3eec41
+    environment:
+      POSTGRES_DB: ${DB_NAME:-myapp}
+      POSTGRES_USER: ${DB_USER:-myapp_user}
+      # Password injected from env_file (dev) or named secret (prod).
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
+        reservations:
+          cpus: "0.10"
+          memory: 64M
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-myapp_user} -d ${DB_NAME:-myapp}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    security_opt:
+      - no-new-privileges:true
+    user: "999:999"
+    secrets:
+      - db_password
+
+secrets:
+  db_password:
+    file: ./secrets/db_password.txt
+  api_key:
+    file: ./secrets/api_key.txt
+
+volumes:
+  db_data:
